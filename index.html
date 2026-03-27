@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Wooden Towers of Hanoi</title>
+    
+    <!-- PWA Manifest for Google Play Store / PWABuilder -->
+    <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Wooden%20Towers%20of%20Hanoi%22,%22short_name%22:%22Hanoi%22,%22description%22:%22A%20classic%20wooden%20puzzle%20game.%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22#fdfaf6%22,%22theme_color%22:%22#5d4037%22}">
+    <meta name="theme-color" content="#5d4037">
+    <meta name="description" content="A classic wooden puzzle game.">
+
+    <style>
+        :root {
+            --wood-dark: #5d4037;
+            --wood-medium: #8d6e63;
+            --wood-light: #d7ccc8;
+            --bg-color: #fdfaf6;
+            --stone-800: #292524;
+            --stone-700: #44403c;
+            --stone-600: #57534e;
+            --stone-500: #78716c;
+            --stone-300: #d6d3d1;
+            --stone-900: #1c1917;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            touch-action: none;
+            overflow: hidden;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: env(safe-area-inset-top) 1rem env(safe-area-inset-bottom) 1rem;
+        }
+
+        .wood-texture {
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 10c20 0 20 10 40 10s20-10 40-10 20 10 40 10' stroke='%23000' stroke-opacity='0.05' fill='none'/%3E%3Cpath d='M0 30c20 0 20 10 40 10s20-10 40-10 20 10 40 10' stroke='%23000' stroke-opacity='0.05' fill='none'/%3E%3Cpath d='M0 50c20 0 20 10 40 10s20-10 40-10 20 10 40 10' stroke='%23000' stroke-opacity='0.05' fill='none'/%3E%3Cpath d='M0 70c20 0 20 10 40 10s20-10 40-10 20 10 40 10' stroke='%23000' stroke-opacity='0.05' fill='none'/%3E%3Cpath d='M0 90c20 0 20 10 40 10s20-10 40-10 20 10 40 10' stroke='%23000' stroke-opacity='0.05' fill='none'/%3E%3C/svg%3E");
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            color: var(--stone-800);
+            margin: 0 0 0.5rem 0;
+        }
+
+        .hud {
+            display: flex;
+            gap: 2rem;
+            justify-content: center;
+            color: var(--stone-600);
+            font-weight: 500;
+        }
+
+        .hud span b {
+            color: var(--stone-900);
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-around;
+            padding-bottom: 2.5rem;
+            z-index: 10;
+        }
+
+        .base {
+            width: 100%;
+            max-width: 800px;
+            height: 24px;
+            background: linear-gradient(to bottom, #795548, #3e2723);
+            border-radius: 4px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            margin-top: -0.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .peg {
+            width: 20px;
+            height: 240px;
+            background: linear-gradient(to right, #8d6e63, #5d4037, #8d6e63);
+            border-radius: 10px 10px 0 0;
+            cursor: pointer;
+            transition: transform 0.2s, filter 0.2s;
+            position: relative;
+        }
+
+        .peg.selected {
+            filter: brightness(1.3) drop-shadow(0 0 15px rgba(141, 110, 99, 0.8));
+        }
+
+        .peg.invalid {
+            background: #ef4444 !important;
+        }
+
+        .disk-container {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .disk {
+            height: 32px;
+            border-radius: 16px;
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.95);
+            font-weight: bold;
+            font-size: 16px;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.2), 0 4px 6px rgba(0,0,0,0.3);
+            will-change: bottom, left, transform;
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .disk-1 { background: #b71c1c; width: 22%; min-width: 55px; }
+        .disk-2 { background: #e65100; width: 33%; min-width: 85px; }
+        .disk-3 { background: #fbc02d; width: 44%; min-width: 115px; color: #333; }
+        .disk-4 { background: #2e7d32; width: 55%; min-width: 145px; }
+        .disk-5 { background: #0277bd; width: 66%; min-width: 175px; }
+        .disk-6 { background: #4527a0; width: 77%; min-width: 205px; }
+        .disk-7 { background: #c2185b; width: 88%; min-width: 235px; }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        select, button {
+            font-size: 1rem;
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            border: 2px solid var(--stone-300);
+            background: white;
+            cursor: pointer;
+            font-weight: bold;
+            outline: none;
+        }
+
+        button {
+            background: var(--stone-800);
+            color: white;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        .instructions {
+            margin-top: 1.5rem;
+            color: var(--stone-500);
+            font-size: 0.9rem;
+            font-style: italic;
+            text-align: center;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(8px);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: #fdfaf6;
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 10c20 0 20 10 40 10s20-10 40-10 20 10 40 10' stroke='%23000' stroke-opacity='0.02' fill='none'/%3E%3C/svg%3E");
+            border: 8px solid var(--wood-dark);
+            padding: 3rem 2rem;
+            border-radius: 24px;
+            text-align: center;
+            max-width: 90%;
+            width: 380px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-content h2 { margin: 0 0 1rem 0; color: var(--stone-800); font-size: 2.5rem; }
+        .modal-content p { color: var(--stone-600); margin-bottom: 2.5rem; line-height: 1.6; font-size: 1.1rem; }
+        
+        @media (max-width: 600px) {
+            .header h1 { font-size: 1.8rem; }
+            .peg { height: 200px; width: 14px; }
+            .disk { height: 28px; font-size: 14px; }
+            .base { height: 20px; }
+            .hud { gap: 1rem; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Towers of Hanoi</h1>
+        <div class="hud">
+            <span>Moves: <b id="moveCount">0</b></span>
+            <span>Best: <b id="bestCount">-</b></span>
+        </div>
+    </div>
+
+    <div id="gameContainer">
+        <div id="peg-0" class="peg wood-texture" onclick="handlePegClick(0)">
+            <div id="disks-0" class="disk-container"></div>
+        </div>
+        <div id="peg-1" class="peg wood-texture" onclick="handlePegClick(1)">
+            <div id="disks-1" class="disk-container"></div>
+        </div>
+        <div id="peg-2" class="peg wood-texture" onclick="handlePegClick(2)">
+            <div id="disks-2" class="disk-container"></div>
+        </div>
+    </div>
+
+    <div class="base wood-texture"></div>
+
+    <div class="controls">
+        <label style="color: var(--stone-700); font-weight: 600; margin-right: 0.5rem;">Disks:</label>
+        <select id="diskCountSelect" onchange="resetGame()">
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5" selected>5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+        </select>
+        <button onclick="resetGame()">New Game</button>
+    </div>
+
+    <p class="instructions">Tap a peg to pick up, then another to place.</p>
+
+    <div id="victoryModal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Victory!</h2>
+            <p id="victoryMessage"></p>
+            <button onclick="closeVictory()" style="width: 100%; padding: 1.25rem; font-size: 1.3rem;">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Logic optimized for Google Play WebView performance
+         */
+        let state = {
+            pegs: [[], [], []],
+            selectedPeg: null,
+            moves: 0,
+            diskCount: 5,
+            bestMoves: {}
+        };
+
+        const pegElements = [
+            document.getElementById('peg-0'),
+            document.getElementById('peg-1'),
+            document.getElementById('peg-2')
+        ];
+
+        const diskContainers = [
+            document.getElementById('disks-0'),
+            document.getElementById('disks-1'),
+            document.getElementById('disks-2')
+        ];
+
+        function init() {
+            // Persistence for Google Play users
+            try {
+                const saved = localStorage.getItem('toh_best_v2');
+                if (saved) state.bestMoves = JSON.parse(saved);
+            } catch(e) { /* Storage likely disabled in preview, fine for production */ }
+            
+            resetGame();
+        }
+
+        function resetGame() {
+            const select = document.getElementById('diskCountSelect');
+            state.diskCount = parseInt(select.value);
+            state.moves = 0;
+            state.selectedPeg = null;
+            state.pegs = [[], [], []];
+            
+            // Build the tower on the first peg
+            for (let i = state.diskCount; i >= 1; i--) {
+                state.pegs[0].push(i);
+            }
+
+            updateBestDisplay();
+            updateUI();
+        }
+
+        function handlePegClick(index) {
+            if (state.selectedPeg === null) {
+                // Pick up attempt
+                if (state.pegs[index].length === 0) return;
+                state.selectedPeg = index;
+            } else {
+                // Drop attempt
+                if (state.selectedPeg === index) {
+                    state.selectedPeg = null;
+                } else {
+                    const sourcePeg = state.pegs[state.selectedPeg];
+                    const targetPeg = state.pegs[index];
+                    
+                    const diskToMove = sourcePeg[sourcePeg.length - 1];
+                    const targetTopDisk = targetPeg[targetPeg.length - 1];
+
+                    if (!targetTopDisk || diskToMove < targetTopDisk) {
+                        // Success: Move logic
+                        targetPeg.push(sourcePeg.pop());
+                        state.moves++;
+                        state.selectedPeg = null;
+                        
+                        // Check for win condition (tower moved to 2 or 3)
+                        checkVictory();
+                    } else {
+                        // Failure: Invalid move feedback
+                        const el = pegElements[index];
+                        el.classList.add('invalid');
+                        setTimeout(() => el.classList.remove('invalid'), 300);
+                        state.selectedPeg = null;
+                    }
+                }
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('moveCount').innerText = state.moves;
+
+            pegElements.forEach((peg, i) => {
+                peg.classList.toggle('selected', state.selectedPeg === i);
+                const container = diskContainers[i];
+                container.innerHTML = '';
+                
+                state.pegs[i].forEach((diskValue, diskIndex) => {
+                    const diskDiv = document.createElement('div');
+                    diskDiv.className = `disk disk-${diskValue} wood-texture`;
+                    diskDiv.innerText = diskValue;
+                    
+                    // Calculation for responsive vertical stacking
+                    const isMobile = window.innerWidth < 600;
+                    const step = isMobile ? 28 : 34;
+                    let verticalOffset = diskIndex * step;
+                    
+                    // Visual "lift" effect for selected disk
+                    if (state.selectedPeg === i && diskIndex === state.pegs[i].length - 1) {
+                        verticalOffset += (isMobile ? 60 : 80);
+                        diskDiv.style.filter = 'brightness(1.1) saturate(1.3) contrast(1.1)';
+                    }
+                    
+                    diskDiv.style.bottom = `${verticalOffset}px`;
+                    container.appendChild(diskDiv);
+                });
+            });
+        }
+
+        function checkVictory() {
+            if (state.pegs[1].length === state.diskCount || state.pegs[2].length === state.diskCount) {
+                const optimal = Math.pow(2, state.diskCount) - 1;
+                const message = state.moves === optimal 
+                    ? `Perfect Score! Finished in ${state.moves} moves.`
+                    : `Great job! You finished in ${state.moves} moves. \n(Optimal: ${optimal})`;
+                
+                // Track record
+                if (!state.bestMoves[state.diskCount] || state.moves < state.bestMoves[state.diskCount]) {
+                    state.bestMoves[state.diskCount] = state.moves;
+                    try {
+                        localStorage.setItem('toh_best_v2', JSON.stringify(state.bestMoves));
+                    } catch(e) {}
+                }
+
+                setTimeout(() => {
+                    document.getElementById('victoryMessage').innerText = message;
+                    document.getElementById('victoryModal').style.display = 'flex';
+                }, 400);
+            }
+        }
+
+        function closeVictory() {
+            document.getElementById('victoryModal').style.display = 'none';
+            resetGame();
+        }
+
+        function updateBestDisplay() {
+            const best = state.bestMoves[state.diskCount];
+            document.getElementById('bestCount').innerText = best || '-';
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
