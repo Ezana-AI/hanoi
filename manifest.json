@@ -1,0 +1,17 @@
+{
+  "name": "Wooden Towers of Hanoi",
+  "short_name": "Hanoi",
+  "description": "A classic wooden puzzle game.",
+  "start_url": "/hanoi/",
+  "display": "standalone",
+  "background_color": "#fdfaf6",
+  "theme_color": "#5d4037",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
